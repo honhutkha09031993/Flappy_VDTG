@@ -1,16 +1,30 @@
+
 name: Build Flappy VDTG Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
     runs-on: ubuntu-22.04
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Check project files
+        run: |
+          echo "Current directory:"
+          pwd
+          echo "Project files:"
+          ls -la
+          echo "Searching buildozer.spec:"
+          find . -name "buildozer.spec" -type f
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -20,14 +34,32 @@ jobs:
       - name: Install Buildozer dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
-          pip3 install --upgrade buildozer cython==0.29.36 virtualenv
+          sudo apt-get install -y \
+            git zip unzip \
+            openjdk-17-jdk \
+            python3-pip \
+            autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev \
+            libncursesw5-dev cmake \
+            libffi-dev libssl-dev
+          python -m pip install --upgrade pip
+          pip install buildozer cython==0.29.36
 
       - name: Build Android APK
-        run: buildozer -v android debug
+        run: |
+          SPEC=$(find "$GITHUB_WORKSPACE" -name "buildozer.spec" -type f | head -n 1)
+          if [ -z "$SPEC" ]; then
+            echo "ERROR: Cannot find buildozer.spec"
+            exit 1
+          fi
+          cd "$(dirname "$SPEC")"
+          echo "Building from: $(pwd)"
+          buildozer -v android debug
 
       - name: Upload APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Flappy-VDTG-APK
-          path: bin/*.apk
+          path: '**/bin/*.apk'
+          if-no-files-found: warn
